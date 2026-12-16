@@ -138,7 +138,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 type={showKey ? 'text' : 'password'}
                 value={apiKeyDraft}
                 onChange={(e) => setApiKeyDraft(e.target.value)}
-                placeholder="AIzaSy... (ទុកទទេ ដើម្បីប្រើ Demo Mode)"
+                placeholder="AQ.... ឬ AIzaSy... (ទុកទទេ ដើម្បីប្រើ Demo Mode)"
                 className="w-full text-xs font-mono pl-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#7C3AED]"
               />
               <button

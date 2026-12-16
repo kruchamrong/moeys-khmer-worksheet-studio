@@ -148,6 +148,15 @@ Rules:
    - **ការពន្យល់ហេតុផល (Rationale)៖** ...`;
 }
 
+function buildEndpoints(model: string, streaming: boolean): string[] {
+  const m = encodeURIComponent(model || 'gemini-2.5-flash');
+  const suffix = streaming ? ':streamGenerateContent?alt=sse' : ':generateContent';
+  return [
+    `https://generativelanguage.googleapis.com/v1beta/models/${m}${suffix}`,
+    `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${m}${suffix}`,
+  ];
+}
+
 export async function testGeminiApiKey(
   apiKey: string,
   model = 'gemini-2.5-flash'
@@ -157,33 +166,47 @@ export async function testGeminiApiKey(
     return { ok: false, message: 'សូមបញ្ចូល Gemini API Key ជាមុនសិន។' };
   }
 
-  try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(trimmed)}`;
+  const endpoints = buildEndpoints(model, false);
+  let lastError = '';
 
-    const resp = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: 'ឆ្លើយតែពាក្យ «ជោគជ័យ»' }] }],
-        generationConfig: { maxOutputTokens: 16 },
-      }),
-    });
+  for (let i = 0; i < endpoints.length; i++) {
+    const endpoint = endpoints[i];
+    const surfaceName = i === 0 ? 'Google AI Studio' : 'Vertex AI Express';
+    try {
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': trimmed,
+        },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: 'ឆ្លើយតែពាក្យ «ជោគជ័យ»' }] }],
+          generationConfig: { maxOutputTokens: 16 },
+        }),
+      });
 
-    if (!resp.ok) {
+      if (resp.ok) {
+        return { ok: true, message: `តភ្ជាប់ជោគជ័យជាមួយ ${model} (${surfaceName})!` };
+      }
+
       const errData = await resp.json().catch(() => null);
       const errMsg = errData?.error?.message || `HTTP ${resp.status}`;
-      return { ok: false, message: `API Key មិនត្រឹមត្រូវ ឬមានបញ្ហា៖ ${errMsg}` };
-    }
+      lastError = `${surfaceName}: ${errMsg}`;
 
-    return { ok: true, message: `តភ្ជាប់ជោគជ័យជាមួយ ${model}!` };
-  } catch (err) {
-    return {
-      ok: false,
-      message: `មិនអាចភ្ជាប់ទៅ Google Gemini API៖ ${(err as Error).message}`,
-    };
+      // If 401/403 on AI Studio and key starts with AQ., try Vertex AI Express endpoint
+      if (i === 0 && (resp.status === 401 || resp.status === 403) && trimmed.startsWith('AQ.')) {
+        continue;
+      }
+      return { ok: false, message: `API Key មិនត្រឹមត្រូវ ឬមានបញ្ហា៖ ${errMsg}` };
+    } catch (err) {
+      lastError = (err as Error).message;
+    }
   }
+
+  return {
+    ok: false,
+    message: `មិនអាចភ្ជាប់ទៅ Google Gemini API៖ ${lastError}`,
+  };
 }
 
 export async function streamWorksheetFromGeminiDirect(
@@ -241,28 +264,47 @@ export async function streamWorksheetFromGeminiDirect(
     }
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model || 'gemini-2.5-flash'
-  )}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey.trim())}`;
-
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    signal,
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: systemInstruction }] },
-      contents: [{ role: 'user', parts }],
-      generationConfig: {
-        temperature: 0.35,
-      },
-    }),
+  const trimmedKey = apiKey.trim();
+  const payload = JSON.stringify({
+    system_instruction: { parts: [{ text: systemInstruction }] },
+    contents: [{ role: 'user', parts }],
+    generationConfig: {
+      temperature: 0.35,
+    },
   });
 
-  if (!response.ok || !response.body) {
-    const errJson = await response.json().catch(() => null);
-    throw new Error(
-      errJson?.error?.message || `Google Gemini API បដិសេធសំណើ (HTTP ${response.status})`
-    );
+  const endpoints = buildEndpoints(model || 'gemini-2.5-flash', true);
+  let response: Response | null = null;
+  let lastErrMsg = '';
+
+  for (let i = 0; i < endpoints.length; i++) {
+    const resp = await fetch(endpoints[i], {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': trimmedKey,
+      },
+      signal,
+      body: payload,
+    });
+
+    if (resp.ok && resp.body) {
+      response = resp;
+      break;
+    }
+
+    const errJson = await resp.json().catch(() => null);
+    lastErrMsg =
+      errJson?.error?.message || `Google Gemini API បដិសេធសំណើ (HTTP ${resp.status})`;
+
+    if (i === 0 && (resp.status === 401 || resp.status === 403) && trimmedKey.startsWith('AQ.')) {
+      continue;
+    }
+    throw new Error(lastErrMsg);
+  }
+
+  if (!response || !response.body) {
+    throw new Error(lastErrMsg || 'មិនអាចតភ្ជាប់ទៅ Google Gemini API បានទេ');
   }
 
   const reader = response.body.getReader();
