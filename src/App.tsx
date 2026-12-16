@@ -12,41 +12,120 @@ import {
   loadSavedWorksheets,
   saveWorksheetToStorage,
 } from './utils/worksheetHelpers';
+import {
+  consumeGrabbedPage,
+  DEFAULT_SETTINGS,
+  ExtensionSettings,
+  GrabbedPageData,
+  isRunningAsExtension,
+  loadSettings,
+  saveSettings,
+} from './utils/geminiClient';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>('home');
+  const [activeTab, setActiveTab] = useState<NavTab>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tab = params.get('tab');
+    if (tab === 'workspace' || tab === 'library' || tab === 'blueprint' || tab === 'settings') {
+      return tab;
+    }
+    return 'home';
+  });
+
   const [worksheets, setWorksheets] = useState<WorksheetRecord[]>(() => loadSavedWorksheets());
-  const [activeWorksheet, setActiveWorksheet] = useState<WorksheetRecord | null>(null);
+  const [activeWorksheet, setActiveWorksheet] = useState<WorksheetRecord | null>(() => {
+    const params = new URLSearchParams(window.location.search);
+    const openId = params.get('open');
+    if (openId) {
+      return loadSavedWorksheets().find((w) => w.id === openId) || null;
+    }
+    return null;
+  });
+
   const [selectedSample, setSelectedSample] = useState<SampleLesson | null>(null);
+  const [grabbedPage, setGrabbedPage] = useState<GrabbedPageData | null>(null);
   const [focusUpload, setFocusUpload] = useState(false);
 
-  const [aiMode, setAiMode] = useState<'gemini' | 'demo'>('demo');
+  const [serverAiMode, setServerAiMode] = useState<'gemini' | 'demo'>('demo');
+  const [settings, setSettings] = useState<ExtensionSettings>(DEFAULT_SETTINGS);
   const [topSearch, setTopSearch] = useState('');
   const [darkMode, setDarkMode] = useState(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
-  const [teacherName, setTeacherName] = useState('គ្រូ ចំរុង');
-  const [schoolName, setSchoolName] = useState('វិទ្យាល័យ ហ៊ុន សែន');
-  const [academicYear, setAcademicYear] = useState('២០២៥-២០២៦');
+  // Effective AI mode: personal API Key OR backend Gemini proxy
+  const aiMode: 'gemini' | 'demo' = settings.geminiApiKey.trim() ? 'gemini' : serverAiMode;
 
   useEffect(() => {
-    fetch('/api/health')
-      .then((r) => r.json())
-      .then((data) => {
-        if (data?.aiMode === 'gemini' || data?.aiMode === 'demo') {
-          setAiMode(data.aiMode);
-        }
-      })
-      .catch(() => {});
+    loadSettings().then((loaded) => setSettings(loaded));
+
+    // If launched from Edge Extension popup with grabbed webpage text
+    consumeGrabbedPage().then((grabbed) => {
+      if (grabbed && grabbed.text) {
+        setGrabbedPage(grabbed);
+        setActiveWorksheet(null);
+        setSelectedSample(null);
+        setActiveTab('workspace');
+      }
+    });
+
+    // Listen for live grabbed page updates (e.g. while Side Panel is already open)
+    const g = globalThis as unknown as {
+      chrome?: {
+        storage?: {
+          onChanged?: {
+            addListener: (cb: (changes: Record<string, { newValue?: unknown }>) => void) => void;
+            removeListener: (cb: (changes: Record<string, { newValue?: unknown }>) => void) => void;
+          };
+        };
+      };
+    };
+
+    const handleStorageChange = (changes: Record<string, { newValue?: unknown }>) => {
+      const grabbedChange = changes?.moeys_grabbed_page?.newValue as GrabbedPageData | undefined;
+      if (grabbedChange && grabbedChange.text) {
+        consumeGrabbedPage().then((grabbed) => {
+          if (grabbed) {
+            setGrabbedPage(grabbed);
+            setActiveWorksheet(null);
+            setSelectedSample(null);
+            setActiveTab('workspace');
+          }
+        });
+      }
+    };
+
+    g.chrome?.storage?.onChanged?.addListener(handleStorageChange);
+
+    // Only probe local Express backend when NOT running as a standalone Edge Extension
+    if (!isRunningAsExtension()) {
+      fetch('/api/health')
+        .then((r) => r.json())
+        .then((data) => {
+          if (data?.aiMode === 'gemini' || data?.aiMode === 'demo') {
+            setServerAiMode(data.aiMode);
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      g.chrome?.storage?.onChanged?.removeListener(handleStorageChange);
+    };
   }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
+  const handleSaveSettings = async (next: ExtensionSettings) => {
+    setSettings(next);
+    await saveSettings(next);
+  };
+
   const handleCreateNew = () => {
     setActiveWorksheet(null);
     setSelectedSample(null);
+    setGrabbedPage(null);
     setFocusUpload(false);
     setActiveTab('workspace');
     setMobileNavOpen(false);
@@ -54,6 +133,7 @@ export function App() {
 
   const handleLoadSample = (sample: SampleLesson) => {
     setActiveWorksheet(null);
+    setGrabbedPage(null);
     setSelectedSample(sample);
     setFocusUpload(false);
     setActiveTab('workspace');
@@ -61,6 +141,7 @@ export function App() {
 
   const handleOpenWorksheet = (record: WorksheetRecord) => {
     setSelectedSample(null);
+    setGrabbedPage(null);
     setActiveWorksheet(record);
     setActiveTab('workspace');
   };
@@ -90,11 +171,11 @@ export function App() {
           onCreateNew={handleCreateNew}
           savedCount={worksheets.length}
           aiMode={aiMode}
-          teacherName={teacherName}
+          teacherName={settings.teacherName}
         />
       </div>
 
-      {/* Mobile Sidebar Drawer */}
+      {/* Mobile / Side-Panel Sidebar Drawer */}
       {mobileNavOpen && (
         <div className="fixed inset-0 z-50 flex md:hidden no-print">
           <div
@@ -111,7 +192,7 @@ export function App() {
               onCreateNew={handleCreateNew}
               savedCount={worksheets.length}
               aiMode={aiMode}
-              teacherName={teacherName}
+              teacherName={settings.teacherName}
             />
           </div>
           <button
@@ -149,6 +230,22 @@ export function App() {
 
           <div className="flex items-center gap-2.5">
             <button
+              onClick={() => setActiveTab('settings')}
+              className={`hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-xl border cursor-pointer transition ${
+                aiMode === 'gemini'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300'
+                  : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300'
+              }`}
+            >
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  aiMode === 'gemini' ? 'bg-emerald-500' : 'bg-amber-500'
+                }`}
+              />
+              {aiMode === 'gemini' ? 'Gemini Active' : 'ដាក់ API Key'}
+            </button>
+
+            <button
               onClick={() => setActiveTab('library')}
               className="hidden sm:inline-flex items-center text-xs font-medium px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
             >
@@ -169,12 +266,13 @@ export function App() {
         <main className="flex-1">
           {activeTab === 'home' && (
             <HomeDashboard
-              teacherName={teacherName}
+              teacherName={settings.teacherName}
               recentWorksheets={worksheets}
               onStartBlank={handleCreateNew}
               onStartUpload={() => {
                 setActiveWorksheet(null);
                 setSelectedSample(null);
+                setGrabbedPage(null);
                 setFocusUpload(true);
                 setActiveTab('workspace');
               }}
@@ -186,11 +284,15 @@ export function App() {
 
           {activeTab === 'workspace' && (
             <WorksheetWorkspace
-              schoolName={schoolName}
-              academicYear={academicYear}
+              schoolName={settings.schoolName}
+              academicYear={settings.academicYear}
+              geminiApiKey={settings.geminiApiKey}
+              geminiModel={settings.geminiModel}
               activeWorksheet={activeWorksheet}
               onSaveWorksheet={handleSaveWorksheet}
+              onOpenSettings={() => setActiveTab('settings')}
               initialSample={selectedSample}
+              grabbedPage={grabbedPage}
               focusUpload={focusUpload}
             />
           )}
@@ -208,13 +310,13 @@ export function App() {
 
           {activeTab === 'settings' && (
             <SettingsView
-              teacherName={teacherName}
-              schoolName={schoolName}
-              academicYear={academicYear}
+              geminiApiKey={settings.geminiApiKey}
+              geminiModel={settings.geminiModel}
+              teacherName={settings.teacherName}
+              schoolName={settings.schoolName}
+              academicYear={settings.academicYear}
               darkMode={darkMode}
-              onChangeTeacherName={setTeacherName}
-              onChangeSchoolName={setSchoolName}
-              onChangeAcademicYear={setAcademicYear}
+              onSaveSettings={handleSaveSettings}
               onToggleDarkMode={() => setDarkMode((d) => !d)}
             />
           )}

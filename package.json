@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "concurrently \"tsx watch server/index.ts\" \"vite\"",
     "build": "vite build",
+    "build:extension": "node scripts/build-extension.mjs",
     "start": "tsx server/index.ts --prod"
   },
   "dependencies": {

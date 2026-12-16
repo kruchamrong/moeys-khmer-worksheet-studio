@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="km">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MOEYS Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="popup-root">
+      <!-- Header -->
+      <header class="popup-header">
+        <div class="brand">
+          <img src="icons/icon-48.png" alt="MOEYS Studio" class="brand-icon" />
+          <div>
+            <div class="brand-title">MOEYS STUDIO</div>
+            <div class="brand-sub">ឧបករណ៍បង្កើតសន្លឹកកិច្ចការ AI</div>
+          </div>
+        </div>
+        <button id="btn-ai-status" class="status-pill demo" title="ចុចដើម្បីកំណត់ Gemini API Key">
+          <span class="dot"></span>
+          <span id="ai-status-text">Demo Mode</span>
+        </button>
+      </header>
+
+      <!-- Main Actions -->
+      <main class="popup-body">
+        <button id="btn-open-studio" class="btn-primary">
+          <span class="btn-icon">✨</span>
+          <span>បើកផ្ទាំងបង្កើតសន្លឹកកិច្ចការពេញអេក្រង់</span>
+        </button>
+
+        <div class="action-stack">
+          <button id="btn-grab-page" class="action-card">
+            <div class="action-icon purple">📄</div>
+            <div class="action-text">
+              <div class="action-title">ដកស្រង់អត្ថបទពីទំព័រនេះ → បង្កើតសំណួរ</div>
+              <div class="action-desc">ទាញយកអត្ថបទមេរៀនពី Tab ដែលកំពុងបើក</div>
+            </div>
+          </button>
+
+          <button id="btn-side-panel" class="action-card">
+            <div class="action-icon blue">◧</div>
+            <div class="action-text">
+              <div class="action-title">បើកនៅរបារចំហៀង Edge (Side Panel)</div>
+              <div class="action-desc">អានមេរៀនផង បង្កើតសន្លឹកកិច្ចការផង</div>
+            </div>
+          </button>
+        </div>
+
+        <div id="grab-error" class="error-banner hidden"></div>
+
+        <!-- Quick Nav Grid -->
+        <div class="quick-grid">
+          <button id="btn-library" class="quick-btn">
+            <span class="q-ico">📚</span>
+            <span>បណ្ណាល័យ (<span id="saved-count">0</span>)</span>
+          </button>
+          <button id="btn-blueprint" class="quick-btn">
+            <span class="q-ico">🧭</span>
+            <span>ប្លង់ Bloom</span>
+          </button>
+          <button id="btn-settings" class="quick-btn">
+            <span class="q-ico">🔑</span>
+            <span>API Key</span>
+          </button>
+        </div>
+
+        <!-- Recent Worksheets -->
+        <section class="recent-section">
+          <div class="section-label">សន្លឹកកិច្ចការថ្មីៗ</div>
+          <div id="recent-list" class="recent-list">
+            <div class="empty-note">មិនទាន់មានសន្លឹកកិច្ចការរក្សាទុកទេ</div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="popup-footer">
+        <span>MoEYS · ១០ សំណួរ (២០ ពិន្ទុ)</span>
+        <span>v1.0.0</span>
+      </footer>
+    </div>
+    <script src="popup.js"></script>
+  </body>
+</html>

@@ -28,37 +28,57 @@ import {
   renderMarkdownToHtml,
   stripAnswerKeyForStudent,
 } from '../utils/worksheetHelpers';
+import {
+  GrabbedPageData,
+  isRunningAsExtension,
+  streamWorksheetFromGeminiDirect,
+} from '../utils/geminiClient';
 
 interface WorksheetWorkspaceProps {
   schoolName: string;
   academicYear: string;
+  geminiApiKey: string;
+  geminiModel: string;
   activeWorksheet: WorksheetRecord | null;
   onSaveWorksheet: (record: WorksheetRecord) => void;
+  onOpenSettings: () => void;
   initialSample?: SampleLesson | null;
+  grabbedPage?: GrabbedPageData | null;
   focusUpload?: boolean;
 }
 
 export const WorksheetWorkspace: React.FC<WorksheetWorkspaceProps> = ({
   schoolName,
   academicYear,
+  geminiApiKey,
+  geminiModel,
   activeWorksheet,
   onSaveWorksheet,
+  onOpenSettings,
   initialSample,
+  grabbedPage,
   focusUpload,
 }) => {
   const [gradeId, setGradeId] = useState<number>(activeWorksheet?.gradeId ?? initialSample?.gradeId ?? 10);
   const [subjectCode, setSubjectCode] = useState<string>(
     activeWorksheet?.subjectCode ?? initialSample?.subjectCode ?? 'S01'
   );
-  const [title, setTitle] = useState<string>(activeWorksheet?.title ?? initialSample?.title ?? '');
+  const [title, setTitle] = useState<string>(
+    activeWorksheet?.title ?? grabbedPage?.title ?? initialSample?.title ?? ''
+  );
   const [chapter, setChapter] = useState<string>(activeWorksheet?.chapter ?? initialSample?.chapter ?? '');
   const [notes, setNotes] = useState<string>(initialSample?.notes ?? '');
-  const [lessonText, setLessonText] = useState<string>(initialSample?.content ?? '');
+  const [lessonText, setLessonText] = useState<string>(
+    grabbedPage?.text ?? initialSample?.content ?? ''
+  );
   const [files, setFiles] = useState<UploadedFilePart[]>([]);
 
   const [markdown, setMarkdown] = useState<string>(activeWorksheet?.markdown ?? '');
   const [isGenerating, setIsGenerating] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [grabbedBanner, setGrabbedBanner] = useState<string | null>(
+    grabbedPage ? grabbedPage.url : null
+  );
 
   const [isStudentMode, setIsStudentMode] = useState(false);
   const [showMasthead, setShowMasthead] = useState(true);
@@ -85,6 +105,7 @@ export const WorksheetWorkspace: React.FC<WorksheetWorkspaceProps> = ({
       setChapter(activeWorksheet.chapter);
       setMarkdown(activeWorksheet.markdown);
       setErrorMsg(null);
+      setGrabbedBanner(null);
     }
   }, [activeWorksheet]);
 
@@ -96,8 +117,20 @@ export const WorksheetWorkspace: React.FC<WorksheetWorkspaceProps> = ({
       setChapter(initialSample.chapter);
       setNotes(initialSample.notes);
       setLessonText(initialSample.content);
+      setGrabbedBanner(null);
     }
   }, [initialSample]);
+
+  React.useEffect(() => {
+    if (grabbedPage && grabbedPage.text) {
+      setTitle(grabbedPage.title || 'មេរៀនដកស្រង់ពីវេបសាយ');
+      setLessonText(grabbedPage.text);
+      setChapter('');
+      setMarkdown('');
+      setErrorMsg(null);
+      setGrabbedBanner(grabbedPage.url || 'ទំព័រវេបសាយបច្ចុប្បន្ន');
+    }
+  }, [grabbedPage]);
 
   React.useEffect(() => {
     if (focusUpload && fileInputRef.current) {
@@ -182,12 +215,34 @@ export const WorksheetWorkspace: React.FC<WorksheetWorkspaceProps> = ({
     let accumulated = '';
     let usedMode: 'gemini' | 'demo' = 'demo';
 
+    const streamClientDemo = async () => {
+      usedMode = 'demo';
+      const fallbackMd = buildClientDemoWorksheetMarkdown({
+        subjectName: selectedSubject.nameKm,
+        subjectCode: selectedSubject.code,
+        gradeKm: selectedGrade.gradeKm,
+        cycleKm: selectedGrade.cycleKm,
+        ageKm: selectedGrade.ageKm,
+        title: title.trim(),
+        chapter: chapter.trim(),
+        lessonText: lessonText.trim(),
+      });
+      const chunks = fallbackMd.match(/.{1,60}(\s|$)/gs) || [fallbackMd];
+      for (const chunk of chunks) {
+        if (controller.signal.aborted) break;
+        accumulated += chunk;
+        setMarkdown(accumulated);
+        await new Promise((r) => setTimeout(r, 15));
+      }
+    };
+
     try {
-      const response = await fetch('/api/generate-worksheet', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify({
+      if (geminiApiKey.trim()) {
+        // Direct Google Gemini REST API streaming (works natively in Edge Extension & Web)
+        usedMode = 'gemini';
+        await streamWorksheetFromGeminiDirect({
+          apiKey: geminiApiKey,
+          model: geminiModel || 'gemini-2.5-flash',
           subjectName: selectedSubject.nameKm,
           subjectCode: selectedSubject.code,
           gradeKm: selectedGrade.gradeKm,
@@ -202,60 +257,75 @@ export const WorksheetWorkspace: React.FC<WorksheetWorkspaceProps> = ({
             mimeType: f.mimeType,
             dataBase64: f.dataBase64,
           })),
-        }),
-      });
-
-      if (!response.ok || !response.body) {
-        const fallbackMd = buildClientDemoWorksheetMarkdown({
-          subjectName: selectedSubject.nameKm,
-          subjectCode: selectedSubject.code,
-          gradeKm: selectedGrade.gradeKm,
-          cycleKm: selectedGrade.cycleKm,
-          ageKm: selectedGrade.ageKm,
-          title: title.trim(),
-          chapter: chapter.trim(),
-          lessonText: lessonText.trim(),
+          signal: controller.signal,
+          onChunk: (chunkText) => {
+            accumulated += chunkText;
+            setMarkdown(accumulated);
+          },
         });
-        const chunks = fallbackMd.match(/.{1,60}(\s|$)/gs) || [fallbackMd];
-        for (const chunk of chunks) {
-          if (controller.signal.aborted) break;
-          accumulated += chunk;
-          setMarkdown(accumulated);
-          await new Promise((r) => setTimeout(r, 15));
-        }
+      } else if (isRunningAsExtension()) {
+        // Standalone Extension without API key yet -> instant Demo Mode
+        await streamClientDemo();
       } else {
-        const reader = response.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      let buffer = '';
+        // WebApp mode -> try Backend Express Proxy first, fallback to Demo Mode
+        const response = await fetch('/api/generate-worksheet', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            subjectName: selectedSubject.nameKm,
+            subjectCode: selectedSubject.code,
+            gradeKm: selectedGrade.gradeKm,
+            cycleKm: selectedGrade.cycleKm,
+            ageKm: selectedGrade.ageKm,
+            title: title.trim(),
+            chapter: chapter.trim(),
+            notes: notes.trim(),
+            lessonText: lessonText.trim(),
+            files: files.map((f) => ({
+              name: f.name,
+              mimeType: f.mimeType,
+              dataBase64: f.dataBase64,
+            })),
+          }),
+        });
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
+        if (!response.ok || !response.body) {
+          await streamClientDemo();
+        } else {
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder('utf-8');
+          let buffer = '';
 
-        const parts = buffer.split('\n\n');
-        buffer = parts.pop() || '';
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
 
-        for (const part of parts) {
-          const line = part.trim();
-          if (!line.startsWith('data:')) continue;
-          const jsonStr = line.slice(5).trim();
-          if (!jsonStr) continue;
-          try {
-            const evt = JSON.parse(jsonStr);
-            if (evt.type === 'meta' && evt.mode) {
-              usedMode = evt.mode;
-            } else if (evt.type === 'chunk' && evt.text) {
-              accumulated += evt.text;
-              setMarkdown(accumulated);
-            } else if (evt.type === 'error') {
-              setErrorMsg(evt.message || 'មានបញ្ហាក្នុងការបង្កើតសន្លឹកកិច្ចការ');
+            const parts = buffer.split('\n\n');
+            buffer = parts.pop() || '';
+
+            for (const part of parts) {
+              const line = part.trim();
+              if (!line.startsWith('data:')) continue;
+              const jsonStr = line.slice(5).trim();
+              if (!jsonStr) continue;
+              try {
+                const evt = JSON.parse(jsonStr);
+                if (evt.type === 'meta' && evt.mode) {
+                  usedMode = evt.mode;
+                } else if (evt.type === 'chunk' && evt.text) {
+                  accumulated += evt.text;
+                  setMarkdown(accumulated);
+                } else if (evt.type === 'error') {
+                  setErrorMsg(evt.message || 'មានបញ្ហាក្នុងការបង្កើតសន្លឹកកិច្ចការ');
+                }
+              } catch {
+                // ignore partial JSON
+              }
             }
-          } catch {
-            // ignore partial JSON
           }
         }
-      }
       }
 
       if (accumulated.trim()) {
@@ -332,6 +402,34 @@ export const WorksheetWorkspace: React.FC<WorksheetWorkspaceProps> = ({
               </p>
             </div>
           </div>
+
+          {grabbedBanner && (
+            <div className="flex items-center justify-between gap-2 text-xs bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-xl px-3 py-2">
+              <span className="truncate">
+                បានដកស្រង់អត្ថបទពី៖ <strong>{grabbedBanner}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => setGrabbedBanner(null)}
+                className="shrink-0 hover:opacity-75 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {!geminiApiKey.trim() && isRunningAsExtension() && (
+            <div className="flex items-center justify-between gap-2 text-xs bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-xl px-3 py-2">
+              <span>កំពុងប្រើ Demo Mode (មិនទាន់ដាក់ Gemini API Key)</span>
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="shrink-0 font-bold underline cursor-pointer"
+              >
+                ដាក់ API Key
+              </button>
+            </div>
+          )}
 
           {/* Sample Lesson Quick Pills */}
           <div>

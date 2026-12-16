@@ -102,7 +102,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       {/* Bottom AI Status + Teacher Profile */}
       <div className="p-4 space-y-3 border-t border-slate-100 dark:border-slate-800">
-        <div className="rounded-xl border border-purple-200 dark:border-purple-900/60 bg-purple-50/70 dark:bg-purple-950/30 p-3">
+        <button
+          type="button"
+          onClick={() => onSelectTab('settings')}
+          className="w-full text-left rounded-xl border border-purple-200 dark:border-purple-900/60 bg-purple-50/70 dark:bg-purple-950/30 p-3 hover:border-[#7C3AED] transition cursor-pointer"
+        >
           <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
             <span className="flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-[#7C3AED]" />
@@ -120,10 +124,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
             {aiMode === 'gemini'
-              ? 'កំពុងភ្ជាប់ Gemini AI ផ្ទាល់តាម Backend Proxy'
-              : 'កំពុងប្រើ Demo Mode (អាចសាកល្បងគ្រប់មុខងារបានភ្លាម)'}
+              ? 'កំពុងភ្ជាប់ Gemini AI ពិតប្រាកដ (ចុចដើម្បីប្ដូរការកំណត់)'
+              : 'កំពុងប្រើ Demo Mode — ចុចទីនេះដើម្បីដាក់ Gemini API Key'}
           </p>
-        </div>
+        </button>
 
         <div className="flex items-center gap-2.5 px-1">
           <div className="w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-900 text-[#7C3AED] dark:text-purple-200 font-bold text-xs flex items-center justify-center shrink-0">

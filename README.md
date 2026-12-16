@@ -1,23 +1,25 @@
-# MOEYS Studio — ឧបករណ៍បង្កើតសន្លឹកកិច្ចការវាយតម្លៃសិស្ស (១០ សំណួរ = ២០ ពិន្ទុ)
+# MOEYS Studio — Microsoft Edge Extension & WebApp (១០ សំណួរ = ២០ ពិន្ទុ)
 
-កម្មវិធីវេបសាយ AI សម្រាប់គ្រូបង្រៀនកម្រិតមធ្យមសិក្សា (ថ្នាក់ទី៧–១២, MoEYS) បង្កើតសន្លឹកកិច្ចការ ១០ សំណួរតាម **Bloom's Taxonomy** ដោយប្រើ **Google Gemini API (`@google/genai`)**។
+កម្មវិធីបន្ថែម **Microsoft Edge Extension (Manifest V3)** និង WebApp AI សម្រាប់គ្រូបង្រៀនកម្រិតមធ្យមសិក្សា (ថ្នាក់ទី៧–១២, MoEYS) បង្កើតសន្លឹកកិច្ចការ ១០ សំណួរតាម **Bloom's Taxonomy** ដោយប្រើ **Google Gemini API**។
 
-## មុខងារសំខាន់ៗ
-- **Dashboard ទំនើបដូច Wayground**៖ មានទំព័រដើម, ផ្ទាំងបង្កើត ២ ជួរឈរ, បណ្ណាល័យសន្លឹកកិច្ចការ, មគ្គុទ្ទេសក៍ Bloom និងការកំណត់សាលា។
-- **គាំទ្រពហុទម្រង់ (Multi-Modal)**៖ អត្ថបទមេរៀន, `.txt`, **PDF**, និង **រូបភាពទំព័រសៀវភៅ (PNG, JPG, WebP)**។
-- **ច្បាប់គ្រូ ↔ ច្បាប់សិស្ស**៖ លាក់ `ចម្លើយត្រឹមត្រូវ` / `ការពន្យល់ហេតុផល` និងបំប្លែង `{...}` ទៅជាបន្ទាត់ចុចៗដោយស្វ័យប្រវត្តិ។
-- **នាំចេញឯកសារ**៖ Copy Markdown, Word (`.doc`) ខ្នាត A4, និង Print / Save PDF។
+## មុខងារពិសេសក្នុង Microsoft Edge Extension
+- **បើកប្រើភ្លាមពីជ្រុងខាងលើស្ដាំនៃ Edge**៖ មាន Popup រហ័ស, ផ្ទាំងពេញអេក្រង់ (Full Studio) និង **Side Panel** (អានមេរៀនផង បង្កើតសំណួរផង)។
+- **ដកស្រង់អត្ថបទពីទំព័រវេបសាយ (Grab Page / Right-Click)**៖ គូសជ្រើសរើសអត្ថបទលើវេបសាយណាមួយ រួចចុច Right-Click → **«បង្កើតសន្លឹកកិច្ចការ MOEYS ពីអត្ថបទនេះ»**។
+- **Gemini AI ពិតប្រាកដ & Demo Mode**៖ បញ្ចូល `GEMINI_API_KEY` របស់អ្នកនៅក្នុងផ្ទាំង **ការកំណត់ (Settings)** ដើម្បីប្រើ Gemini 2.5 Flash / Pro ផ្ទាល់ពី Edge (រក្សាទុកជាសម្ងាត់តែក្នុង Browser របស់អ្នក)។
+- **គាំទ្រពហុទម្រង់ (Multi-Modal)**៖ អត្ថបទ, `.txt`, **PDF**, និង **រូបភាពទំព័រសៀវភៅ (PNG, JPG, WebP)**។
+- **ច្បាប់គ្រូ ↔ ច្បាប់សិស្ស & នាំចេញ**៖ លាក់ចម្លើយ/ហេតុផល បំប្លែង `{...}` ទៅជាបន្ទាត់ចុចៗ, Copy Markdown, ទាញយក **Word (`.doc`)** និង **បោះពុម្ព A4 / Save PDF**។
 
-## របៀបបង្ហោះឡើងអ៊ីនធឺណិត (Deploy Online ដោយឥតគិតថ្លៃលើ Render)
-1. ចូលទៅកាន់ [render.com](https://render.com) ហើយភ្ជាប់ជាមួយគណនី GitHub របស់អ្នក។
-2. ចុច **New +** → **Blueprint** (ឬ **Web Service**) រួចជ្រើសរើស Repository នេះ (`moeys-khmer-worksheet-studio`)។
-3. នៅត្រង់ **Environment Variables** សូមបន្ថែម៖
-   - `GEMINI_API_KEY` = កូដ API Key របស់អ្នកពី [Google AI Studio](https://aistudio.google.com/apikey)
-4. ចុច **Deploy** ជាការស្រេច! អ្នកនឹងទទួលបានតំណ URL (`https://....onrender.com`) សម្រាប់ប្រើប្រាស់គ្រប់ទីកន្លែង។
+## របៀបតម្លើងក្នុង Microsoft Edge (មិនបាច់ប្រើ Terminal)
+1. ទាញយកឯកសារ `moeys-studio-edge-extension.zip` ពីផ្នែក **Releases** នៃ Repository នេះ។
+2. ចុចស្ដាំលើឯកសារ `.zip` → **Extract All...** ដើម្បីពន្លាជាថត។
+3. បើក Microsoft Edge រួចវាយ **`edge://extensions`** ក្នុងប្រអប់អាសយដ្ឋាន។
+4. បើកកុងតាក់ **Developer mode** (នៅខាងឆ្វេង)។
+5. ចុច **Load unpacked** រួចជ្រើសរើសថតដែលបានពន្លា (ថតដែលមាន `manifest.json`)។
+6. ចុចរូប Puzzle នៅជ្រុងខាងលើស្ដាំ Edge រួចចុចភ្នែក/Pin **MOEYS Studio** ឱ្យបង្ហាញលើ Toolbar ជាការស្រេច!
 
-## របៀបដំណើរការលើកុំព្យូទ័រផ្ទាល់ (Local)
+## របៀប Build Extension ដោយខ្លួនឯង (សម្រាប់អ្នកអភិវឌ្ឍន៍)
 ```bash
 npm install
-cp .env.example .env   # រួចបញ្ចូល GEMINI_API_KEY ក្នុង .env
-npm run dev
+npm run build:extension
+# លទ្ធផល Extension នៅក្នុងថត dist-extension/
 ```
