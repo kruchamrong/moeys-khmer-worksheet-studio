@@ -166,7 +166,7 @@ app.post('/api/generate-worksheet', async (req, res) => {
 });
 
 // Serve built frontend in production
-if (process.env.NODE_ENV === 'production') {
+if (process.env.NODE_ENV === 'production' || process.argv.includes('--prod')) {
   const __dirname = path.dirname(fileURLToPath(import.meta.url));
   const distPath = path.resolve(__dirname, '../dist');
   app.use(express.static(distPath));
