@@ -1,0 +1,132 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-ui: 'Kantumruy Pro', system-ui, -apple-system, sans-serif;
+    --font-serif-km: 'Noto Serif Khmer', 'Khmer OS Siemreap', serif;
+  }
+
+  body {
+    font-family: var(--font-ui);
+    line-height: 1.8;
+  }
+}
+
+.font-ui {
+  font-family: var(--font-ui);
+}
+
+.font-serif-km {
+  font-family: var(--font-serif-km);
+}
+
+/* Khmer line-height safety so subscripts/vowels never clip */
+.khmer-prose {
+  font-family: var(--font-ui);
+  line-height: 1.85;
+}
+
+.khmer-prose h1,
+.khmer-prose h2,
+.khmer-prose h3 {
+  font-family: var(--font-serif-km);
+  line-height: 1.75;
+  font-weight: 700;
+  color: #1e1b4b;
+}
+
+.dark .khmer-prose h1,
+.dark .khmer-prose h2,
+.dark .khmer-prose h3 {
+  color: #ede9fe;
+}
+
+.khmer-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.85rem 0;
+}
+
+.khmer-prose th,
+.khmer-prose td {
+  border: 1px solid #cbd5e1;
+  padding: 0.5rem 0.75rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.dark .khmer-prose th,
+.dark .khmer-prose td {
+  border-color: #475569;
+}
+
+.khmer-prose th {
+  background-color: #f5f3ff;
+  font-weight: 600;
+}
+
+.dark .khmer-prose th {
+  background-color: #2e1065;
+}
+
+.khmer-prose hr {
+  border: 0;
+  border-top: 1px dashed #cbd5e1;
+  margin: 1.15rem 0;
+}
+
+.khmer-prose ul,
+.khmer-prose ol {
+  padding-left: 1.25rem;
+  margin: 0.4rem 0;
+}
+
+.khmer-prose li {
+  margin-bottom: 0.25rem;
+}
+
+.khmer-prose blockquote {
+  border-left: 3px solid #7c3aed;
+  padding-left: 0.85rem;
+  margin: 0.65rem 0;
+  color: #475569;
+}
+
+/* A4 Paper Print Styling */
+@media print {
+  @page {
+    size: A4;
+    margin: 1.6cm 1.5cm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .khmer-prose h1,
+  .khmer-prose h2,
+  .khmer-prose h3 {
+    color: #000000 !important;
+  }
+
+  .khmer-prose th {
+    background-color: #f3f4f6 !important;
+    color: #000000 !important;
+  }
+}
